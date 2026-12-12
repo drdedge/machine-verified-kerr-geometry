@@ -1,0 +1,1009 @@
+% Paper B draft. Class: revtex4-2 (APS/PRD style); also compiles as a one-column preprint.
+% Compiles with MiKTeX 25.12: pdflatex, bibtex, pdflatex, pdflatex (latexmk needs Perl).
+\documentclass[aps,prd,onecolumn,superscriptaddress,nofootinbib,longbibliography]{revtex4-2}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\PassOptionsToPackage{obeyspaces}{url}
+\usepackage{xurl}
+\usepackage{supertabular} % longtable is incompatible with revtex4-2 under current LaTeX
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=green!50!black,urlcolor=blue!70!black]{hyperref}
+\usepackage{xcolor}
+
+% Lean identifiers: typewriter, underscores and primes allowed, line breaks permitted.
+\DeclareUrlCommand\lean{\urlstyle{tt}}
+\Urlmuskip=0mu plus 1mu % let long Lean names stretch and break
+\setlength{\emergencystretch}{3em}
+% Lean declarations proving a statement, printed at the start of its body.
+\newcommand{\leanref}[1]{\textup{[Lean: #1.]}\ }
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Sig}{\Sigma}
+\newcommand{\Del}{\Delta}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\re}{\operatorname{Re}}
+\newcommand{\im}{\operatorname{Im}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\LV}{\textsc{[lean]}}
+\newcommand{\SYM}{\textsc{[sympy]}}
+\newcommand{\PROSE}{\textsc{[prose]}}
+% Software DOI of the archived library: placeholder, to be replaced when the Zenodo deposit exists.
+\newcommand{\softwaredoi}{\href{https://doi.org/10.5281/zenodo.25122818}{10.5281/zenodo.25122818}}
+
+\begin{document}
+
+\title{Machine-verified Kerr geometry:\texorpdfstring{\\}{} hidden symmetries, curvature invariants and geodesics}
+
+% Sole author. AI systems are not authors (see the AI-use disclosure). Journal not yet chosen.
+\author{David S. Edgeley}
+\affiliation{Independent Researcher}
+\homepage{https://orcid.org/0009-0005-9120-0802}
+
+\date{Draft of 12 December 2026}
+
+\begin{abstract}
+We report a body of Lean~4 theorems about the Kerr and Kerr--Newman metrics. All of them start from
+a metric that has already been checked by the proof kernel; none postulates a field equation or a
+conservation law. Carter's tensor is a Killing tensor of the Boyer--Lindquist Kerr metric, so Carter's
+constant is conserved along every $C^2$ affinely parametrised geodesic. We also derive the separated
+first-order equations, functional independence of the four integrals and a non-vacuity witness.
+The principal tensor and the Killing--Yano form are proved on an off-shell canonical (Carter) metric
+with arbitrary structure functions, and transported to the Boyer--Lindquist chart by a general
+covariance theorem for Killing, Killing--Yano and closed conformal Killing--Yano tensors. On the
+Kerr--Newman metric, proved to solve the Einstein--Maxwell equations, Carter's constant is
+conserved along geodesics and along charged-particle (Lorentz-force) trajectories, the latter by an
+alignment condition between Carter's tensor and the Maxwell field.
+Further results: Kerr is of Petrov type D, with $\Psi_2=-M/(r-ia\cos\theta)^3$ and $K-iP=48\Psi_2^2$,
+and the Weyl invariants $I$ and $J$ are independent of the null tetrad up to a common conjugation, so
+$I^3=27J^2$ holds in every tetrad. The Gram
+determinant of the Kretschmann and Chern--Pontryagin gradients factors as
+$288^4M^8a^2\Del\sin^2\theta/\Sig^{16}$, and its limit along the chart vanishes exactly at the
+horizons and the axis. Explicit null geodesics reach the ring singularity at finite affine parameter,
+and no $C^2$ chart extension exists along any curve approaching the ring.
+The mathematics is classical. Our contribution is the machine-checked derivation, with an audited
+trust base. For the hidden-symmetry, Petrov-type and gradient-invariant results, documented searches
+found no prior machine-checked derivation. For the ring results the prior-art search is incomplete.
+\end{abstract}
+
+\maketitle
+
+%=====================================================================
+\section{Introduction}
+\label{sec:intro}
+
+The Kerr metric~\cite{Kerr1963} is the most studied exact solution of general relativity. Its
+geodesics are integrable because of a hidden symmetry: Carter's fourth constant of motion, which
+Carter obtained by separating the Hamilton--Jacobi equation~\cite[Sec.~3A, Eqs.~(47)--(56)]{Carter1968PR}
+within a general family of separable metrics~\cite{Carter1968CMP}. Walker and Penrose showed that
+for the (charged) Kerr metric this constant comes from a quadratic Killing
+tensor~\cite[Thm.~2]{WalkerPenrose1970}; for general type D vacua they obtain only a conformal
+Killing tensor, which gives an integral of null geodesics~\cite[Thm.~1]{WalkerPenrose1970}. The
+Killing tensor is the square of a Killing--Yano form~\cite{Penrose1973}
+and descends from a closed conformal Killing--Yano 2-form, the principal tensor~\cite{FKK2017}. The
+curvature of Kerr is of Petrov type D~\cite[Sec.~20.5]{Stephani2003}; all type D vacuum solutions were
+found by Kinnersley~\cite{Kinnersley1969}. Its scalar invariants diverge at the
+ring singularity~\cite{Chrusciel2020}. None of this is new mathematics.
+
+What is new is that the derivations below are checked by the Lean~4 kernel~\cite{MouraUllrich2021}
+on top of Mathlib~\cite{Mathlib2020}. They start from a metric whose Ricci-flatness is itself a kernel-checked
+theorem. In formal treatments of Kerr, a Killing tensor is easily assumed rather than derived. A
+recent preprint~\cite{Iqbal2026} documents a machine-assisted attempt in which the Carter step was
+closed only by adding the conservation law as a hypothesis (Sec.~\ref{sec:related}). Here every
+conservation law is derived: Carter's tensor is checked against the Killing equation computed from
+the library's Levi-Civita connection.
+
+\paragraph{Contributions.}
+All items are Lean theorems unless marked otherwise. Theorem names are listed in
+Appendix~\ref{app:table} and in the README.
+\begin{enumerate}
+\item \emph{Hidden symmetries} (Sec.~\ref{sec:carter}). A reusable Killing-tensor API in any
+  dimension, with a first-integral theorem under weak hypotheses. Carter's tensor is a Killing tensor of
+  the Boyer--Lindquist (BL) Kerr metric, so Carter's constant is conserved; the separated equations and
+  the independence of the four integrals follow. The principal tensor, the Killing--Yano form and the
+  Killing tensor are proved on an off-shell canonical metric, and transported to BL coordinates by
+  a general covariance theorem. On Kerr--Newman we prove conservation along geodesics and along
+  Lorentz-force trajectories.
+\item \emph{Petrov type D} (Sec.~\ref{sec:petrov}). The Weyl scalars of Kerr in the Carter null
+  tetrad, $\Psi_2$ in closed form, and the identity $K-iP=48\Psi_2^2$. The invariants $I$ and $J$
+  are independent of the tetrad up to a common conjugation for every $C^2$ metric, so type D gives
+  $I^3=27J^2$ in every tetrad, and types D, N and III are pairwise exclusive. A single sign convention links
+  the three complex packagings of the curvature used in this paper.
+\item \emph{Gradient invariants} (Sec.~\ref{sec:gradients}). Closed forms for the gradients of $K$
+  and $P$, the null-gradient characterisation of the ergosurface, and the factorisation of the Gram
+  determinant. Its limit along the chart detects the horizons and the axis, with a simple zero
+  at $r_+$ in the subextremal case and a double zero at extremality.
+\item \emph{The ring} (Sec.~\ref{sec:ring}). Explicit principal null geodesics reach the ring at
+  finite affine parameter. Two parity-even, orientation-free invariants, $\tr O^2$ and $\tr O^3$,
+  give a $C^2$ obstruction to extension along every curve approaching the ring.
+\item \emph{Verification} (Sec.~\ref{sec:verification}). Axiom audits of selected theorems and of
+  every constant, a kernel replay of every module, independent SymPy checks, and independent referee
+  reports.
+\end{enumerate}
+
+\paragraph{What is not claimed.} No theorem is stated on a manifold: all results concern the
+Boyer--Lindquist chart, or charts related to it by explicit transitions. The chart excludes the
+axis and the region between the horizons (Sec.~\ref{sec:setting}). We claim no new mathematics.
+In particular, the ring obstruction is mathematically due to Chru\'sciel, Maliborski and
+Yunes~\cite{Chrusciel2020}. We make no priority claims. For Secs.~\ref{sec:carter}--\ref{sec:gradients}
+we report only that documented searches found no formal precedent. For Sec.~\ref{sec:ring} an
+adversarial search has not yet been done, so we make no claim about its formal novelty.
+
+%=====================================================================
+\section{Setting and conventions}
+\label{sec:setting}
+
+All results live in a chart-level Lean library of pseudo-Riemannian geometry~\cite{PRLcore}.
+A \lean{MetricField n} is a matrix-valued function $x\mapsto g_{\mu\nu}(x)$ on $\mathbb{R}^n$ with an
+open domain, on which it is symmetric and has non-zero determinant. Derivatives are Mathlib's
+Fr\'echet derivatives, and each theorem states the regularity it assumes.
+\begin{itemize}
+\item Christoffel symbols, the covariant derivative of $(0,2)$ tensors
+  (\lean{covDerivTensor02}), the Riemann tensor and geodesics are all defined from $g$ alone.
+\item The Riemann sign is $R^\rho{}_{\sigma\mu\nu}=\partial_\mu\Gamma^\rho_{\nu\sigma}-\dots$ (MTW),
+  and the signature is $(-,+,+,+)$.
+\item A curve $\gamma$ is a geodesic at $s$ (\lean{IsGeodesicAt}) if
+  $\ddot\gamma^\lambda+\Gamma^\lambda_{\mu\nu}\dot\gamma^\mu\dot\gamma^\nu=0$ there, with
+  derivatives taken in the parameter. The parameter is therefore affine by definition.
+\end{itemize}
+
+\paragraph{The Kerr metric.} In BL coordinates $x=(t,r,\theta,\phi)$, let $\Sig=r^2+a^2\cos^2\theta$ and
+$\Del=r^2-2Mr+a^2$. The library's \lean{kerrMetric M a} is built from the Carter orthonormal coframe
+and agrees with the BL line element. Its chart is
+\begin{equation}
+\text{\lean{kerrDomain M a}}=\{\Sig>0,\ \Del>0,\ \sin\theta\neq0\}.
+\end{equation}
+It is proved Ricci-flat on this chart (\lean{kerr_ricci_zero}), with all parameters real and no sign
+condition on $M$. The domain contains the exterior $r>r_+$, the region $r<r_-$, and both sheets
+$r\gtrless0$. It excludes the axis, the region between the horizons and the ring $\Sig=0$.
+
+\paragraph{Curvature scalars.} Write
+\begin{equation}
+I_K=\frac{Mr(r^2-3a^2\cos^2\theta)}{\Sig^3},\qquad J_K=\frac{Ma\cos\theta\,(3r^2-a^2\cos^2\theta)}{\Sig^3}.
+\end{equation}
+The library proves:
+\begin{itemize}
+\item the Kretschmann scalar is $K=48(I_K^2-J_K^2)$ (\lean{kerr_kretschmann_eq_curv});
+\item the Carter-frame Chern--Pontryagin contraction is $P=-96I_KJ_K$ (\lean{kerr_pontryagin}),
+  with lower $\epsilon_{0123}=+1$.
+\end{itemize}
+$P$ is a Kerr-specific frame contraction, not a general \lean{MetricField} invariant.
+
+\paragraph{Kerr--Newman.} $\Del$ becomes $r^2-2Mr+a^2+Q^2$. The library's \lean{knMetric M a Q} on
+\lean{knDomain M a Q} (same three conditions) is proved, together with the potential
+$A=-(Qr/\Sig)(\dd t-a\sin^2\theta\,\dd\phi)$, to be a source-free Einstein--Maxwell solution
+(\lean{kn_isEinsteinMaxwell}). It reduces to \lean{kerrMetric} at $Q=0$
+(\lean{knMetric_charge_zero}).
+
+\paragraph{Status markers.} \LV{} marks a kernel-checked theorem, \SYM{} an exact symbolic check
+only, and \PROSE{} an argument on paper only. Unmarked displayed statements are \LV.
+
+%=====================================================================
+\section{Hidden symmetries and Carter's constant}
+\label{sec:carter}
+
+\subsection{A Killing-tensor API}
+
+\begin{definition}
+\leanref{\lean{MetricField.IsKillingTensorAt}}
+A $(0,2)$ tensor field $K$ is a Killing tensor of $g$ at $x$ if
+$\nabla_aK_{bc}+\nabla_bK_{ca}+\nabla_cK_{ab}=0$ there. For symmetric $K$ this is
+$\nabla_{(a}K_{bc)}=0$.
+\end{definition}
+
+\begin{theorem}[first integral]\label{thm:firstintegral}
+\leanref{\lean{hasDerivAt_killingTensorInner_eq_cubic},
+\lean{killingTensorInner_const}}
+Let $\gamma$ be a $C^2$ geodesic, and let $K$ be differentiable at $\gamma(s)$. Then
+\begin{equation}
+\frac{\dd}{\dd s}K(\dot\gamma,\dot\gamma)=(\nabla_cK_{ab})\dot\gamma^c\dot\gamma^a\dot\gamma^b,
+\end{equation}
+with no symmetry or Killing hypothesis on $K$. If $K$ is a Killing tensor along $\gamma$, then
+$K(\dot\gamma,\dot\gamma)$ is constant on every convex parameter set.
+\end{theorem}
+
+Symmetry of $K$ is not assumed in Theorem~\ref{thm:firstintegral}. Further results in the API:
+\begin{itemize}
+\item $g$ is a Killing tensor, and Killing tensors form a vector space.
+\item Symmetrised products of Killing vectors are Killing tensors
+  (\lean{IsKillingAt.isKillingTensorAt_symmProd}).
+\item Killing--Yano (KY) 2-forms $f$ and closed conformal Killing--Yano (CCKY) 2-forms $h$ are
+  defined, the latter with the equation $\nabla_ch_{ab}=g_{ca}\xi_b-g_{cb}\xi_a$ and an explicit
+  witness covector $\xi$.
+\item If $f$ is KY, then $f g^{-1}f^{\mathsf T}$ is a Killing tensor
+  (\lean{IsKillingYanoAt.isKillingTensorAt_kySquare}).
+\item If $h$ is CCKY, then $hg^{-1}h^{\mathsf T}-\tfrac12(h\cdot h)\,g$ is a Killing tensor, with
+  no Hodge star needed (\lean{IsClosedCKYAt.isKillingTensorAt_cckyKillingTensor}).
+\item The trace of the CCKY equation determines $\xi$.
+\end{itemize}
+
+The key engineering device is an \emph{inverse-free} formula for $\nabla$
+(\lean{covDerivTensor02_eq_lower}). Christoffel symbols of the first kind are combined with an
+explicitly supplied mixed tensor $L=g^{-1}T$. The concrete check then needs only the polynomial
+identity $gL=T$, never the symbolic inverse of a $4\times4$ matrix. For Carter's tensor, $L$ is
+polynomial in $r$ and $\cos\theta$.
+
+\subsection{Carter's constant on the verified Kerr metric}
+
+Carter's tensor in BL coordinates is
+\begin{equation}\label{eq:carterK}
+K=r^2g+\Del\,w\otimes w-\frac{\Sig^2}{\Del}\,\dd r\otimes\dd r,\qquad w=\dd t-a\sin^2\theta\,\dd\phi.
+\end{equation}
+Equivalently, $K=2\Sig\,l_{(a}n_{b)}+r^2g_{ab}$ for the principal null directions.
+
+\begin{theorem}
+\leanref{\lean{kerr_isKillingTensorAt_carter}, \lean{kerr_carterConstant_const}}
+For all real $M,a$, $K$ is a Killing tensor of \lean{kerrMetric M a} at every point of
+\lean{kerrDomain M a}. Hence, along every $C^2$ geodesic in the chart, $\mathcal K=K(\dot\gamma,\dot\gamma)$
+is constant on convex parameter sets.
+\end{theorem}
+
+The 64 index cases of the Killing equation reduce, via the inverse-free bridge, to polynomial
+identities closed by \lean{ring}. Energy $E=-g(\partial_t,\dot\gamma)$ and angular momentum
+$L=g(\partial_\phi,\dot\gamma)$ are conserved as well (\lean{kerr_energy_const},
+\lean{kerr_angularMomentum_const}). Let $\mu^2=-g(\dot\gamma,\dot\gamma)$ and $p_\theta=g_{\theta\theta}\dot\gamma^\theta$.
+
+\begin{theorem}[separation]
+\leanref{\lean{kerrCarterTensor_quadratic_eq}, \lean{kerr_radial_separation},
+\lean{kerr_polar_separation}, \lean{kerrIntegralJacobian_det}}
+For every vector $u$ at a chart point, with $E,L,\mu^2$ and $\mathcal K=K(u,u)$ as above,
+\begin{align}
+\mathcal K&=p_\theta^2+(aE\sin\theta-L/\sin\theta)^2+a^2\cos^2\theta\,\mu^2,\\
+\Sig^2(u^r)^2&=\big((r^2+a^2)E-aL\big)^2-\Del(\mathcal K+\mu^2r^2),\\
+\Sig^2(u^\theta)^2&=\mathcal K-\mu^2a^2\cos^2\theta-(aE\sin\theta-L/\sin\theta)^2,
+\end{align}
+together with the $t$ and $\phi$ equations (\lean{kerr_t_separation}, \lean{kerr_phi_separation}).
+Moreover:
+\begin{itemize}
+\item $\mathcal K\ge0$ for causal $u$;
+\item the Jacobian of $(E,L,\mu^2,\mathcal K)$ with respect to $u$ is $-4\Sig^3\sin^2\theta\,u^ru^\theta$,
+  so the four integrals are functionally independent where $u^ru^\theta\neq0$;
+\item for null $u$ with $E\neq0$, the radial identity is $\Sig^2(u^r)^2=E^2R(r)$ in Bardeen's
+  variables $\xi=L/E$, $\eta=Q/E^2$, where $Q=\mathcal K-(L-aE)^2$
+  (\lean{kerr_photon_radial_potential});
+\item for $a\neq0$ and $r\neq M$, Bardeen's critical $(\xi_c,\eta_c)$~\cite{Bardeen1973} make $R$ and its
+  formal (polynomial) derivative vanish at $r$ (\lean{bardeen_critical}).
+\end{itemize}
+\end{theorem}
+
+The separation identities are pointwise algebra. Along a geodesic they become Carter's first-order
+equations with constants fixed at any initial parameter (\lean{kerr_radial_equation},
+\lean{kerr_polar_equation}). The result about $\xi_c,\eta_c$ is the double-root locus only: we do not
+prove that spherical orbits exist, nor anything about their projection on the sky.
+
+\paragraph{Non-vacuity.} The hypotheses of the conservation theorem are satisfiable.
+Section~\ref{sec:ring} constructs an explicit ingoing equatorial principal null geodesic. It is $C^2$ on its
+affine interval (\lean{kerrEquatorialPN_contDiffAt}), and Carter conservation along it is
+\lean{kerr_carterConstant_equatorialPN}. This checks the hypotheses, not a non-trivial value: along
+this curve $\mathcal K=0$ \PROSE. A witness with $\mathcal K\neq0$ is open.
+
+\subsection{The off-shell principal-tensor tower}
+
+Following Frolov, Krtou\v{s} and Kubiz\v{n}\'ak~\cite[Eq.~(3.9)]{FKK2017}, consider the canonical metric in
+Carter's separable form~\cite[Eq.~(4), p.~282]{Carter1968CMP} (his $\lambda,\mu,\Delta_\lambda,\Delta_\mu$ are our
+$r,y,X,Y$, with the same signature), here with $X$ and $Y$ arbitrary, in
+coordinates $(\tau,r,y,\psi)$ with \emph{arbitrary} $C^2$ functions $X(r)$, $Y(y)$:
+\begin{equation}\label{eq:canonical}
+g=-\frac{X}{\Sig}(\dd\tau+y^2\dd\psi)^2+\frac{Y}{\Sig}(\dd\tau-r^2\dd\psi)^2+\frac{\Sig}{X}\dd r^2+\frac{\Sig}{Y}\dd y^2,
+\qquad \Sig=r^2+y^2.
+\end{equation}
+
+\begin{theorem}
+\leanref{\lean{carterMetric_isClosedCKYAt_principal}, \lean{carterMetric_isKillingYanoAt},
+\lean{carterKilling_eq_kySquare}, \lean{carterMetric_isKillingTensorAt}}
+On the chart of~\eqref{eq:canonical}, the following hold.
+\begin{itemize}
+\item $h=\dd b$, with $b=\tfrac12[(y^2-r^2)\dd\tau-r^2y^2\dd\psi]$, is a closed CKY 2-form
+  with $\xi=\partial_\tau$.
+\item The 2-form $f$, given by explicit components, is Killing--Yano. (In~\cite{FKK2017} $f$ is
+  the Hodge dual of $h$; this duality is checked in SymPy only, since the library has no Hodge star.)
+\item $K=fg^{-1}f^{\mathsf T}$ is a Killing tensor, and $K=hg^{-1}h^{\mathsf T}-(y^2-r^2)g$
+  (\lean{carterKilling_eq_kySquare_principal}).
+\item $\det(g^{-1}h)=-r^2y^2$ (\lean{carterMetric_principal_det}).
+\end{itemize}
+\end{theorem}
+
+No field equation is used, so one proof covers the whole family. This includes the specialisations to:
+\begin{itemize}
+\item Kerr: $X=r^2-2Mr+a^2$, $Y=a^2-y^2$;
+\item Kerr--Newman: $X$ gains $+Q^2$;
+\item Kerr--NUT--(A)dS, with the quartics of~\cite{FKK2017}.
+\end{itemize}
+For the last family, $\Lambda$ and the NUT parameter label the structure functions only: $\mathrm{Ric}=\Lambda g$ is not
+verified for it.
+
+\begin{theorem}[covariance]
+\leanref{\lean{covDerivTensor02_pullback}, \lean{IsKillingTensorAt.pullback},
+\lean{IsKillingYanoAt.pullback}, \lean{IsClosedCKYAt.pullback}}
+Let $g$ be $C^1$, and let $\Phi$ be a $C^2$ map with invertible Jacobian on an open set $U$ with
+$\Phi(U)$ in the domain of $g$. For the pullback metric, $\nabla$ of a pulled-back $(0,2)$ tensor $T$
+(differentiable at $\Phi(x)$) is the pullback of $\nabla T$. Hence the Killing, KY and
+closed CKY conditions are invariant under pullback, with $\xi$ pulled back as a covector. The
+KY square commutes with pullback.
+\end{theorem}
+
+The map $\Phi(t,r,\theta,\phi)=(t-a\phi,\ r,\ a\cos\theta,\ \phi/a)$, with $a\neq0$ and
+$\det D\Phi=-\sin\theta$, takes \lean{kerrDomain} into the canonical chart. Then:
+\begin{itemize}
+\item the pullback of the canonical Kerr metric equals \lean{kerrMetric M a} (\lean{carterKerrPullback_val});
+\item the pullback of the canonical $K$ is~\eqref{eq:carterK} (\lean{pullback_carterKilling_eq});
+\item the pulled-back $h$ and $f$ are explicit BL forms;
+\item $\Phi^*\xi=g(\cdot,\partial_t)$.
+\end{itemize}
+
+\begin{corollary}
+\leanref{\lean{kerr_isClosedCKYAt_principal}, \lean{kerr_isKillingYanoAt},
+\lean{kerrCarterTensor_eq_kySquare}}
+For $a\neq0$, at every point of \lean{kerrDomain M a}:
+\begin{itemize}
+\item the BL principal tensor is a closed CKY 2-form of \lean{kerrMetric} with $\xi=g(\cdot,\partial_t)$;
+\item $f$ is Killing--Yano;
+\item Carter's tensor equals $fg^{-1}f^{\mathsf T}$.
+\end{itemize}
+This gives two further proofs, independent of the direct check, that Carter's tensor is Killing
+(\lean{kerr_isKillingTensorAt_carter_of_pullback},
+\lean{kerr_isKillingTensorAt_carter_of_killingYano}).
+\end{corollary}
+
+The transport needs $a\neq0$, so Schwarzschild is reached only by the direct theorems. The relation
+between $h$ and $K$, and $f=\star h$, are not transported to BL in Lean.
+
+\subsection{Kerr--Newman: geodesics and charged particles}
+
+The same $\Phi$ pulls the canonical Kerr--Newman instance back to \lean{knMetric} on \lean{knDomain}
+(\lean{carterKerrNewmanPullback_val}). In BL coordinates, Carter's tensor is again~\eqref{eq:carterK}
+with the Kerr--Newman $\Del$ (\lean{pullback_carterKilling_kn_eq}). The 2-forms $h$ and $f$ do not
+involve $X$ or $Y$, so they are the Kerr ones.
+
+\begin{theorem}
+\leanref{\lean{kn_isKillingTensorAt_carter}, \lean{kn_carterConstant_const},
+\lean{kn_isClosedCKYAt_principal}, \lean{kn_isKillingYanoAt}, \lean{knCarterTensor_eq_kySquare}}
+For $a\neq0$, on \lean{knDomain M a Q}:
+\begin{itemize}
+\item Carter's tensor is a Killing tensor of the Einstein--Maxwell metric \lean{knMetric M a Q};
+\item the BL principal tensor is closed CKY (the equation of~\cite[Eq.~(2.107)]{FKK2017}; non-degeneracy
+  is not stated);
+\item $f$ is Killing--Yano, and $K=fg^{-1}f^{\mathsf T}$;
+\item $K(\dot\gamma,\dot\gamma)$ is constant along every $C^2$ geodesic.
+\end{itemize}
+\end{theorem}
+
+For charged test particles, \lean{IsLorentzCurve} expresses
+$\ddot\gamma^\rho+\Gamma^\rho_{\mu\nu}\dot\gamma^\mu\dot\gamma^\nu=e\,g^{\rho c}F_{cd}\dot\gamma^d$, that is
+$u^\nu\nabla_\nu u^\rho=eF^\rho{}_du^d$. Here:
+\begin{itemize}
+\item $F=\dd A$, with $e=q/m$ and $\gamma$ parametrised by proper time;
+\item this is the MTW/Wald sign, and the opposite convention only replaces $e$ by $-e$;
+\item no normalisation of $\dot\gamma$ is imposed.
+\end{itemize}
+
+\begin{theorem}
+\leanref{\lean{killingTensorInner_const_lorentz}, \lean{lorentz_alignment_of_mixed}}
+Let $K$ be a Killing tensor, differentiable along a $C^2$ Lorentz-force curve. Suppose the force
+does no $K$-work, in the symmetrised form $K(w,v)+K(v,w)=0$ with $w=g^{-1}Fv$, for all $v$. Then
+$K(\dot\gamma,\dot\gamma)$ is constant on convex parameter sets. For symmetric $K$, the work condition holds if
+$K=gL$ and $L^c{}_bF_{cd}+L^c{}_dF_{cb}=0$, that is, $K^c{}_{(a}F_{b)c}=0$; compare the
+aligned fields of~\cite[Sec.~6.6]{FKK2017}, which gives the general tensor criterion. The
+charged-particle quadratic integral in Kerr--Newman in Killing-tensor form is due to Hughston,
+Penrose, Sommers and Walker~\cite{HPSW1972}. They obtain the cancellation from the original spinor
+form of this alignment condition, the proportionality of the Killing spinor and the Maxwell
+spinor~\cite[pp.~307--308]{HPSW1972}.
+\end{theorem}
+
+\begin{theorem}
+\leanref{\lean{lT_knFaraday_symm}, \lean{kn_carterConstant_const_charged}}
+\label{thm:charged}
+The mixed tensor $L=g^{-1}K$ of Kerr--Newman is the same polynomial tensor as for Kerr. It
+satisfies the alignment condition with the Kerr--Newman field $F=\dd A$. Hence, for $a\neq0$,
+$K(\dot\gamma,\dot\gamma)$ is constant along every $C^2$ Lorentz-force trajectory in \lean{knDomain}.
+\end{theorem}
+
+This is Carter's constant for charged particles. Carter obtained it by separation, in canonical
+momenta and without Killing-tensor language~\cite[Eqs.~(29)--(30), (47)--(61)]{Carter1968PR}; the
+Killing-tensor form is that of~\cite{HPSW1972} and~\cite[Eq.~(6.90)]{FKK2017}. It is written in
+terms of the kinetic velocity, $K^{ab}(\pi_a-eA_a)(\pi_b-eA_b)$, so no potential term appears. In
+the Carter frame, $L$ and $F$ are both block-diagonal on $\{e^0,e^1\}$ and $\{e^2,e^3\}$, and $L$
+is a multiple of the identity on each block.
+
+At $Q=0$ the Kerr--Newman Carter tensor reduces to the Kerr one, and the geodesic theorem recovers
+the $a\neq0$ case of the Kerr theorem (\lean{kerr_carterConstant_const_of_kn}). Scope:
+\begin{itemize}
+\item Reissner--Nordstr\"om ($a=0$) is not reached by the transport.
+\item Trajectories that cross a horizon or the axis are not covered.
+\item We exhibit no explicit charged trajectory. Existence follows from Picard--Lindel\"of \PROSE.
+\end{itemize}
+
+%=====================================================================
+\section{Petrov type D and one complex curvature}
+\label{sec:petrov}
+
+A \lean{NullTetrad} consists of real $l,n$ and complex $m$, with $l\cdot n=-1$, $m\cdot\bar m=1$, and all
+other products zero. The Weyl scalars are
+\[
+\Psi_0=W(l,m,l,m),\quad \Psi_1=W(l,n,l,m),\quad \Psi_2=W(l,m,\bar m,n),\quad
+\Psi_3=W(l,n,\bar m,n),\quad \Psi_4=W(n,\bar m,n,\bar m).
+\]
+These are the Weyl scalars of~\cite[Eq.~(3.59)]{Stephani2003}, whose tetrad $(k,l,m,\bar m)$ is our
+$(l,n,m,\bar m)$; Stephani uses signature $(+,+,+,-)$. From them, $I=\Psi_0\Psi_4-4\Psi_1\Psi_3+3\Psi_2^2$,
+and $J$ is the $3\times3$ determinant with rows $(\Psi_4,\Psi_3,\Psi_2)$, $(\Psi_3,\Psi_2,\Psi_1)$,
+$(\Psi_2,\Psi_1,\Psi_0)$, exactly as in~\cite[Eq.~(4.19)]{Stephani2003}. \lean{IsTypeD} means that some
+null tetrad has $\Psi_0=\Psi_1=\Psi_3=\Psi_4=0\neq\Psi_2$. This is the normal form of type
+D~\cite[Table~4.2 and Eq.~(4.9)]{Stephani2003}, equivalent to the existence of two double principal null
+directions~\cite[Eq.~(4.27)]{Stephani2003}. Stephani defines the types by the elementary divisors of the
+Weyl matrix $Q$~\cite[Table~4.1]{Stephani2003}; that equivalence is not formalised here.
+
+\begin{theorem}
+\leanref{\lean{kerr_isPetrovD}, \lean{kerr_psi2_closed}, \lean{kerr_kretschmann_sub_I_pontryagin},
+\lean{kerr_invI_eq}, \lean{kerr_invJ}, \lean{kerr_invI_cube}}
+Let $M\neq0$. At every point of \lean{kerrDomain M a}, in the null tetrad built from the Carter
+frame, the Weyl tensor of \lean{kerrMetric} has $\Psi_0=\Psi_1=\Psi_3=\Psi_4=0$ and
+\begin{equation}
+\Psi_2=-(I_K+iJ_K)=-\frac{M}{(r-ia\cos\theta)^3}\neq0 .
+\end{equation}
+Hence Kerr is of type D, with
+$K-iP=48\Psi_2^2=16I$, $J=-\Psi_2^3$ and $I^3=27J^2$.
+\end{theorem}
+
+The proof computes no new derivative. Since Kerr is Ricci-flat, Weyl equals Riemann. The Weyl scalars
+are transported to frame components of the Weyl tensor and read off the existing verified
+Carter-frame Riemann table.
+
+\begin{theorem}[tetrad independence]
+\leanref{\lean{MetricField.invI_eq_or_eq_conj},
+\lean{MetricField.invJ_eq_or_eq_conj}, \lean{NullTetrad.invI_invJ_eq_or_eq_conj},
+\lean{NullTetrad.invI_eq_of_frame_det_eq}, \lean{NullTetrad.invJ_eq_of_frame_det_eq},
+\lean{kerr_invI_any_tetrad}}
+For the Weyl tensor of any $C^2$ metric, two null tetrads give either the same pair $(I,J)$ or the
+complex-conjugate pair. Tetrads whose frames have the same orientation give the same pair. For Kerr,
+every null tetrad gives $I=3M^2/(r-ia\cos\theta)^6$ or its conjugate.
+\end{theorem}
+
+\begin{corollary}
+\leanref{\lean{MetricField.IsPetrovD.invI_cube_eq}, \lean{kerr_invI_cube_any_tetrad},
+\lean{MetricField.IsPetrovD.not_petrovN}, \lean{MetricField.IsPetrovD.not_typeIII},
+\lean{MetricField.IsPetrovN.not_typeIII}}
+At a type-D point of a $C^2$ metric, $I^3=27J^2$ in every null tetrad, not only in the adapted one;
+in particular this holds throughout the Kerr chart for $M\neq0$. Types D, N and III are pairwise
+exclusive, and D and N each exclude O (\lean{IsTypeD.not_typeO}, \lean{IsTypeN.not_typeO}); III versus O is not
+formalised. Types N and III are separated by the frame-independent condition $O^2=0$ on the frame
+pair operator, since both have $I=J=0$.
+\end{corollary}
+
+The proof rests on a 10-parameter normal form of Weyl-like frame tensors
+(\lean{IsWeylLike.eq_weylOfParams}). It is a SymPy-generated certificate of 256 component
+identities, each closed by an explicit \lean{linear_combination} that the kernel re-checks. The
+first Bianchi identity of the Weyl tensor of a $C^2$ metric is also proved
+(\lean{MetricField.weyl_first_bianchi}).
+
+The $J$ frame change uses the cubic identity $96J=\tr O^3-i\,\tr(O^2O_{\star})$, valid in the standard
+tetrad of an orthonormal frame, with $O$ the frame pair operator and $O_\star$ that of the left dual
+Weyl tensor ($\epsilon_{0123}=+1$; \lean{stdTetrad_invJ_eq_cubic}, \lean{framePairOp_dual}), together with the similarity lemmas of
+Sec.~\ref{sec:ring}, so it needs no six-index manipulation.
+
+The identity $I^3=27J^2$ for algebraically special types is classical~\cite[Eq.~(4.13)]{Stephani2003},
+as is the independence of $I$ and $J$ from the tetrad up to orientation~\cite[p.~50]{Stephani2003}.
+The contribution here is the kernel-checked proof.
+
+Limitations: the converse, that $I^3=27J^2$ implies an algebraically special Weyl tensor, is not
+proved in Lean; \cite[Eq.~(4.13)]{Stephani2003} states only the forward implication. Types I and II, and principal null directions, are not defined.
+
+\paragraph{One convention.} With $\zeta=r+ia\cos\theta$, the library proves
+$M\zeta^{-3}=I_K-iJ_K$ (\lean{kerr_curv_complex}). Hence $\Psi_2=-M/\bar\zeta^3$
+(\lean{kerr_psi2_eq_neg_conj_zeta}). This agrees with the Kerr--Newman value of~\cite[Eq.~(21.25)]{Stephani2003}
+at zero charge. Let $F:=48M^2\zeta^{-6}$. Then
+\begin{equation}\label{eq:dictionary}
+K+iP=F=48\,\overline{\Psi_2}^{\,2}\quad(\text{\lean{kerrF_eq_conj_psi2_sq}}),\qquad K-iP=48\Psi_2^2 .
+\end{equation}
+Reversing the orientation, or exchanging $m\leftrightarrow\bar m$, exchanges the two. In vacuum
+this gives the two parity-even invariants used in Sec.~\ref{sec:ring} \PROSE{} (algebra from the Lean
+statements, not itself a Lean statement):
+\begin{equation}\label{eq:trO}
+\tr O^2=K=16\,\re I,\qquad \tr O^3=96\,I_K(I_K^2-3J_K^2)=96\,\re J ,
+\end{equation}
+because $J=-\Psi_2^3=(I_K+iJ_K)^3$. Baker and Campanelli~\cite{BakerCampanelli2000} give the Kerr
+values $I=3\Psi_2^2$ and $J=-\Psi_2^3$ of the quadratic and cubic complex Weyl invariants (their
+Eq.~(3)). The conversion to the real traces in~\eqref{eq:trO} is ours.
+
+\paragraph{Corollaries.}
+\begin{itemize}
+\item Schwarzschild is of type D on its exterior (\lean{schwarzschild_isPetrovD}).
+\item Every point of a pp-wave of any $C^2$ profile is of type N or type O, never D
+  (\lean{ppWave_isPetrovN_or_isPetrovO}).
+\item FLRW is of type O (\lean{flrw_isPetrovO}).
+\end{itemize}
+
+%=====================================================================
+\section{Curvature-gradient invariants and horizon detection}
+\label{sec:gradients}
+
+For scalars $f,h$, let $\langle\nabla f,\nabla h\rangle=g^{\alpha\beta}\partial_\alpha f\,\partial_\beta h$
+(\lean{MetricField.gradInner}), and define the Gram combination
+$\mathrm{Gram}(f,h)=\langle\nabla f,\nabla f\rangle\langle\nabla h,\nabla h\rangle-\langle\nabla f,\nabla h\rangle^2$.
+On Kerr, set $H=\mathrm{Gram}(K,P)$.
+
+The route is holomorphic. By~\eqref{eq:dictionary}, $K+iP=F(\zeta)$. The Cauchy--Riemann equations
+then give $\partial_rK$, $\partial_\theta K$, $\partial_rP$ and $\partial_\theta P$ in terms of
+$F'=A+iB$. The $r$ and $\theta$ columns of $g$ are coordinate axes, so
+$g^{r\nu}=\delta^\nu_r\Del/\Sig$ and $g^{\theta\nu}=\delta^\nu_\theta/\Sig$. No $4\times4$ inverse is
+computed.
+
+\begin{theorem}
+\leanref{\lean{kerr_gradInner_kretschmann_self}, \lean{kerr_gradInner_pontryagin_self},
+\lean{kerr_gradInner_kretschmann_pontryagin}, \lean{kerr_gradInner_complex}, \lean{kerr_gradGram}}
+On \lean{kerrDomain M a}:
+\begin{align}
+\langle\nabla K,\nabla K\rangle&=\frac{\Del A^2+a^2\sin^2\theta\,B^2}{\Sig},\qquad
+\langle\nabla P,\nabla P\rangle=\frac{\Del B^2+a^2\sin^2\theta\,A^2}{\Sig},\qquad
+\langle\nabla K,\nabla P\rangle=\frac{(\Del-a^2\sin^2\theta)AB}{\Sig},\\
+\langle\nabla F,\nabla F\rangle&=-g_{tt}\,F'(\zeta)^2,\qquad
+H=\frac{288^4M^8a^2\,\Del\sin^2\theta}{\Sig^{16}} .
+\end{align}
+\end{theorem}
+
+\begin{corollary}
+\leanref{\lean{kerr_gradGram_pos}, \lean{kerr_gradGram_eq_zero_iff},
+\lean{kerr_gradNull_iff_ergosurface}}
+On the chart, $H>0$ if $Ma\neq0$, and $H\equiv0$ if and only if $Ma=0$. For $M\neq0$, $\nabla F$ is
+null if and only if $g_{tt}=0$, that is, exactly on the ergosurface.
+\end{corollary}
+
+The horizons and the axis lie outside the chart, so horizon detection is a limit statement.
+
+\begin{theorem}
+\leanref{\lean{kerr_gradGram_detects_horizon}, \lean{kerr_gradGram_div_delta_tendsto},
+\lean{kerr_gradGram_div_sub_rPlus_tendsto}, \lean{kerr_gradGram_div_sq_extremal_tendsto}}
+Let $M\neq0\neq a$. Take any non-trivial family of chart points whose $(r,\theta)$ converge to
+$(r_0,\theta_0)$ with $\Sig(r_0,\theta_0)>0$; the coordinates $t$ and $\phi$ are unconstrained. Let
+$\bar H$ denote the closed form above. Then:
+\begin{itemize}
+\item $H\to\bar H(r_0,\theta_0)\ge0$;
+\item the limit vanishes if and only if $\Del(r_0)=0$ or $\sin\theta_0=0$;
+\item $H/\Del$ converges to $288^4M^8a^2\sin^2\theta_0/\Sig_0^{16}$;
+\item for $a^2<M^2$ and $r_0=r_+$, $H/(r-r_+)$ converges to that constant times $2\sqrt{M^2-a^2}$
+  (a simple zero); at $a^2=M^2$, $H/(r-M)^2$ converges to the same constant (a double zero).
+\end{itemize}
+\end{theorem}
+
+So $H$ is a defining function for the horizon off the axis exactly in the subextremal case
+\PROSE.
+Both $\mathrm{Gram}$ and $\langle\nabla f,\nabla h\rangle$ are invariant under the library's chart
+transitions (\lean{ChartTransition.gradGram_eq}).
+
+The closed form is known. Lake~\cite{Lake2004} gives the gradient norms. Abdelqader and
+Lake~\cite{AbdelqaderLake2015} give the Gram form up to normalisation, together with the ergosurface
+identity. Page and Shoom~\cite{PageShoom2015} identify the Gram form with $|\dd I_1\wedge\dd I_2|^2$.
+The $\zeta$-route is a presentational shortcut that keeps the Lean proof small. It is not a new result.
+
+Scope:
+\begin{itemize}
+\item The approach to the horizon is from $\Del>0$, so $H\to0^+$.
+\item The negative sign of $\bar H$ between the horizons concerns the closed form only.
+\item $H\equiv0$ at $a=0$, so $H$ does not detect the Schwarzschild horizon, although
+  $\langle\nabla K,\nabla K\rangle$ does.
+\item The axis zero is genuine: it is forced by symmetry.
+\end{itemize}
+
+%=====================================================================
+\section{Null geodesics into the ring and a \texorpdfstring{$C^2$}{C2} obstruction}
+\label{sec:ring}
+
+\begin{theorem}
+\leanref{\lean{kerr_principalNull_isGeodesicAt}, \lean{kerr_equatorial_principal_null_geodesic},
+\lean{kerrEquatorialPN_kretschmann_tendsto_atTop}}
+Consider the curve $\gamma(\lambda)=(T(\lambda),\ r_0+k\lambda,\ \theta_0,\ \Phi(\lambda))$ with
+$k^2=E^2$, $T'=E(r^2+a^2)/\Del$ and $\Phi'=aE/\Del$. It is a null geodesic at every chart point.
+Now take the equatorial ingoing case, with $E>0$, $r_0>0$ and $\Del>0$ on $(0,r_0]$, and with $T$
+and $\Phi$ given by interval integrals. For $\lambda\in(0,r_0/E)$ the curve stays in the chart.
+As $\lambda\uparrow r_0/E$, $\Sig\to0$ (the ring), while $K=48M^2/(r_0-E\lambda)^6\to\infty$ for
+$M\neq0$.
+\end{theorem}
+
+For $M>0$ the hypothesis on $\Del$ is met for $r_0<a^2/(2M)$ (\lean{kerrDelta_pos_of_lt}).
+
+We formalise only the existence of this null geodesic. Which geodesics reach the ring is due to
+Carter~\cite[Sec.~3D, p.~1570]{Carter1968PR}. He treats timelike and null geodesics only, and shows
+that his separation constant $Q$~\cite[Eq.~(56)]{Carter1968PR} must vanish and that the approach must be equatorial
+(Carter's $\Phi$ is the axial angular momentum, not the coordinate function above). In the charged
+case no timelike geodesic reaches the ring, and a null one does if and only if it is equatorial with
+angular momentum $aE$.
+
+\begin{definition}
+\leanref{\lean{C2EndpointExtension}, \lean{C2ClusterExtension}}
+A chart-level $C^2$ extension through the end of a curve $\gamma$ consists of:
+\begin{itemize}
+\item a target chart metric with $C^2$ components;
+\item an isometric $C^3$ chart transition with non-zero Jacobian on an open overlap;
+\item a point $p$ of the target domain to which the transported curve converges.
+\end{itemize}
+For a cluster extension, the curve need only accumulate at $p$.
+\end{definition}
+
+A \lean{ScalarInvariant} is a scalar that is invariant under chart transitions into $C^2$ charts
+and continuous there. If $|I_1|+|I_2|\to\infty$ along a curve, no cluster extension exists, and hence
+no endpoint extension. Neither invariant need diverge on its own
+(\lean{ScalarInvariant.isEmpty_clusterExtension_of_tendsto_abs_add_abs}).
+
+For the invariants, let $O[(\alpha\beta),(\mu\nu)]=g^{\alpha p}g^{\beta q}R_{pq\mu\nu}$ be the
+curvature operator on index pairs, and set $\tr O^k$. A chart change acts on $O$ by conjugation with
+$J\otimes J$, so every $\tr O^k$ is invariant. Only $\det J\neq0$ is used, so orientation-reversing
+transitions are included (\lean{ChartTransition.riemannTracePow_eq}). The same similarity lemma,
+applied to the frame, evaluates the invariants in the Carter frame.
+
+\begin{theorem}
+\leanref{\lean{kerr_riemannTracePow_two}, \lean{kerr_riemannTracePow_three},
+\lean{kerr_traceInvariants_tendsto_atTop}, \lean{kerr_ring_no_C2_cluster_extension_of_ring_approach}}
+Let $M\neq0$. On \lean{kerrDomain}, $\tr O^2=48(I_K^2-J_K^2)=K$ and $\tr O^3=96I_K(I_K^2-3J_K^2)$.
+Along any curve or net that is eventually in the chart with $\Sig\to0$, $|\tr O^2|+|\tr O^3|\to\infty$,
+and no geodesic hypothesis is needed. Hence the Kerr metric has no $C^2$ cluster extension along any
+such curve, and, for a non-trivial filter, no endpoint extension. For $a\neq0$ the same holds under hypotheses on the BL
+coordinates only: $r\to0$, $\cos\theta\to0$ and $\Sig>0$.
+\end{theorem}
+
+Write $I_K+iJ_K=\rho e^{i\varphi}$. Then $\tr O^2\propto\rho^2\cos2\varphi$ and
+$\tr O^3\propto\rho^3\cos3\varphi$. Each vanishes on some directions of approach, for example
+$K=0$ on $r=a\cos\theta$, but the two never vanish together. With $t=I_K^2$ and $u=J_K^2$, the
+proof is the identity
+$8(t-u)^2(t+u)+8t(t-3u)^2-(t+u)^3=t\big(15(t-\tfrac{59}{30}u)^2+\tfrac{179}{60}u^2\big)+7u^3\ge0$.
+
+\paragraph{Credit.} Mathematically, this result is due to Chru\'sciel, Maliborski and
+Yunes~\cite{Chrusciel2020}. They observe that $K$ vanishes on a hypersurface through the ring, show
+that $K^2+P^2$ diverges uniformly on approach, and prove non-extendibility across the ring by a
+Killing-field argument. (Their $P$ is twice ours.) The recent preprint~\cite{Gunara2026} also proves that
+the sum of squares of the two quadratic curvature invariants diverges on every approach to the ring (its Prop.~10.9) and deduces
+$C^{1,1}_{\mathrm{loc}}$-inextendibility (its Cor.~10.18). Our formal contributions are the
+kernel-checked proof and the use of the parity-even $\tr O^3$ in place of $P$. The latter is forced by
+a limitation of the library, which has no orientation and hence no pseudoscalar $P$ as a chart
+invariant; mathematically, $K^2+P^2$ is equally orientation-free.
+The Kerr value of $\tr O^3$ is 96 times the real part of the cubic Weyl invariant
+$J=-\Psi_2^3$~\cite{BakerCampanelli2000}; see~\eqref{eq:trO}.
+
+\paragraph{Calibration.} The notion does not flag coordinate singularities. Along an ingoing radial
+null curve at the Schwarzschild horizon, the curve leaves the Schwarzschild chart, yet it has an
+explicit $C^2$ endpoint extension into the ingoing Eddington--Finkelstein chart
+(\lean{InextendibilityExamples.schwarzschild_horizon_C2EndpointExtension}).
+
+\paragraph{Scope.} These are statements about curves approaching the ring inside the BL chart. We
+do not claim that the maximal analytic extension of Kerr is $C^2$-inextendible, and the library has
+no manifold-level extension notion. For the global notion of a $C^k$ extension of a Lorentzian
+manifold, an isometric embedding as a proper open subset of a Lorentzian manifold of the same
+dimension with a $C^k$ metric, see Sbierski~\cite[Def.~2.15]{Sbierski2018}. Our definition is a
+local, chart-level version along a single curve. Curvature-scalar blow-up is the standard
+obstruction to $C^2$ extensions~\cite[Sec.~1]{Sbierski2018}. The classification of boundary
+points as quasi-regular, non-scalar or scalar curvature singularities is that of Ellis and
+Schmidt~\cite[pp.~916--918]{EllisSchmidt1977}; they state no extension theorem of this kind and do not
+discuss Kerr. For the Kerr ring the
+Kretschmann scalar alone does not suffice~\cite[Sec.~III.C]{Chrusciel2020}. A recent
+preprint~\cite{Gunara2026} proves the blow-up lemma at $C^{1,1}_{\mathrm{loc}}$ regularity (its
+Lemma~10.7) and claims $C^0$-inextendibility of Kerr. We have not assessed it, and nothing here
+depends on it.
+
+%=====================================================================
+\section{Verification}
+\label{sec:verification}
+
+All numbers below are for the Lean tree at commit \texttt{a7a290d} of the research branch (Lean
+\texttt{v4.36.0}); later commits on the branch change only documentation and scripts. The archived
+snapshot of the library (release \texttt{v0.5.0-research.8c1eb6b}, Lean sources identical to this commit) has the DOI \softwaredoi. The axiom audit, the full audit, the kernel
+replay and the hygiene check are steps of the repository's CI. For this paper they were run locally
+on this tree, after a clean \lean{lake build} (7{,}686 jobs, no errors). The programme SymPy scripts
+are not yet CI steps; they were run manually.
+
+\paragraph{Axiom audit.} \lean{PseudoRiemannian/Test/Audit.lean} runs \lean{#print axioms} on
+1{,}440 selected declarations, including every theorem named in this paper. Each depends only on \lean{propext},
+\lean{Classical.choice} and \lean{Quot.sound}, and none on \lean{sorryAx}.
+
+\paragraph{Full audit.} \lean{PseudoRiemannian/Test/FullAudit.lean} enumerates every constant of
+every \lean{PseudoRiemannian} module, including private and compiler-generated auxiliaries:
+9{,}197 constants from 169 modules. It checks their axioms twice: once through Lean's precomputed
+tables, and once by an independent closure walk. It fails to elaborate on any other axiom.
+
+\paragraph{Kernel replay.} \lean{scripts/kernel_replay.py} runs the toolchain's \lean{leanchecker}
+on every leaf module, one module per process, so that each stored proof is re-checked by the kernel
+independently of elaboration. All 161 leaf modules pass; import-only umbrella modules are skipped.
+
+\paragraph{Hygiene.} The library contains no \lean{sorry}, \lean{admit}, \lean{native_decide},
+custom axioms or raised heartbeat limits (CI \lean{grep}).
+
+\paragraph{Independent symbolic checks.} Exact SymPy scripts re-derive the Lean closed forms
+independently of the Lean proofs, starting from the line element or from the frame table. They
+cover:
+\begin{itemize}
+\item the canonical tower and $f=\star h$;
+\item the Kerr separation identities;
+\item the gradient invariants, from the full $4\times4$ inverse;
+\item the geodesic equations and $\tr O^{2,3}$ at exact rational points;
+\item the NP sign conventions.
+\end{itemize}
+All seven scripts passed when run at \texttt{c891c6a}, and none has changed since (B: 2 scripts, all checks; C: 21/21; D: 33/33 and 10/10; G: 29/29; the $\zeta$-calculus script: all checks).
+These checks do not enter the trust base. They guard against a correctly proved but mis-stated
+theorem.
+
+\paragraph{What must be trusted.} Beyond Lean's kernel and Mathlib, a reader must trust the
+following definitions:
+\begin{itemize}
+\item the metric record;
+\item Christoffel symbols and $\nabla$;
+\item \lean{IsGeodesicAt};
+\item \lean{IsKillingTensorAt}, \lean{IsKillingYanoAt} and \lean{IsClosedCKYAt};
+\item \lean{IsLorentzCurve};
+\item the BL metric tables;
+\item \lean{NullTetrad} and the $\Psi_k$;
+\item \lean{IsTypeD}, \lean{IsTypeIII}, \lean{IsTypeN}, \lean{IsTypeO}, \lean{IsWeylLike}, \lean{framePairOp} and \lean{lorentzLeftDual};
+\item \lean{gradInner} and \lean{gradGram};
+\item \lean{ChartTransition}, \lean{ScalarInvariant}, \lean{C2EndpointExtension} and \lean{C2ClusterExtension};
+\item \lean{curvatureOperator} and \lean{riemannTracePow};
+\item \lean{kerrCarterTensor}, \lean{kerrPontryagin}, \lean{knPotential} and \lean{faraday}.
+\end{itemize}
+Appendix~\ref{app:trusted} lists each one with its file and line. The verbatim Lean source of all of
+them is collected in \lean{research/papers/B/trusted_definitions.md}, extracted mechanically at
+the cited commit. \lean{kerrMetric} is checked
+against the BL line element (\lean{kerrMetric_eq_boyerLindquist}). Its Ricci-flatness, and the
+Einstein--Maxwell property of \lean{knMetric}, are theorems, not assumptions.
+
+\paragraph{Independent review.} Each section was refereed by an independent model instance that did
+not write the code, and the findings were addressed before assembly (reports in the repository).
+This draft was then refereed as a whole, twice (see the disclosure of AI assistance).
+
+\paragraph{Size.} The four contributions comprise 13{,}903 physical lines of Lean (including comments
+and blank lines) in 33 modules, with about 550 public theorems and lemmas:
+\begin{itemize}
+\item hidden symmetries: 5{,}439 lines;
+\item Petrov type D: 5{,}231 lines, of which about 2{,}000 are generated certificates;
+\item the ring: 2{,}037 lines;
+\item gradient invariants: 1{,}196 lines.
+\end{itemize}
+
+%=====================================================================
+\section{Related work}
+\label{sec:related}
+
+\paragraph{Formal general relativity.} Our survey covers repositories and preprints
+inspected between 11 and 12 December 2026; Table~\ref{tab:landscape} records the pinned commits.
+The Iqbal repository, ProjectAinos, PhysLib PR~2132, lean-geometry-pde, lean-kerr-uniqueness,
+kerr-recoil, the Kerr--Newman mode-exclusion project and the Logos Library were cloned at the stated
+commits. We searched their \lean{.lean} files for the keywords Kerr, Carter, Killing tensor,
+Killing--Yano, Kerr--Newman, Petrov, inextendib and Kretschmann, and opened every file with a hit for
+any keyword other than Kerr. The other entries were inspected through their source trees and READMEs
+at the stated commits, without cloning. Statements below about what a repository does not contain
+refer to those commits.
+\begin{itemize}
+\item \emph{Iqbal}~\cite{Iqbal2026,IqbalRepo} uses Lean with the Aristotle prover in a
+  coordinate-data model, where metric derivatives are supplied as data. Energy and angular-momentum
+  conservation are closed under added Killing-compatibility hypotheses. The preprint reports that
+  the Carter step was closed only by adding the conservation law as a premise, or by zeroing
+  derivative data, and that no non-circular machine proof of Carter conservation was obtained. At
+  commit \texttt{fe25053}, the head of the default branch and unchanged since 18 July 2026, its
+  \lean{Kerr/} directory contains more than fifty \lean{sorry} occurrences. Five are in the
+  Killing-tensor, conservation and Carter-from-Killing--Yano files, and most of the rest are in the
+  Killing--Yano files. The repository contains no Kerr--Newman file. Our proof derives all
+  components of the Killing equation from the metric and assumes no conservation law.
+\item \emph{ProjectAinos}~\cite{ProjectAinos} proves Kerr Ricci-flat in a rational BL chart,
+  derives Killing-vector conservation, and has a Kasner inextendibility argument with the same
+  curvature-invariant pattern as Sec.~\ref{sec:ring}. It also has a general St\"ackel-separation
+  module for classical mechanics. We found no Killing tensor, Carter constant, Kerr--Newman or
+  Petrov type there.
+\item \emph{PhysLib}~\cite{Physlib}: the master branch has no Kerr. Its open pull request
+  2132~\cite{VergaraGil2026} proves Kerr Ricci-flat and Reissner--Nordstr\"om Einstein--Maxwell. It
+  has no Killing tensor, Kerr--Newman or Petrov type, and its Kretschmann computations concern
+  Schwarzschild and Schwarzschild--de~Sitter.
+\item \emph{He Wang}. The Exact Vacuum Atlas~\cite{Wang2026} reports vacuum certificates for Kerr in
+  two charts. We know these only from the mission page, which names no repository, displays a goal
+  ending in \lean{by sorry} although labelled proved, and was unreachable on 12 December 2026. We did
+  not inspect them. His singularity-theorems project~\cite{WangSingularity} provides abstract $C^2$
+  focusing and causal-geometry interfaces, and a separate project~\cite{Hintz2026Lean} proves an
+  algebraic equivalence of two Kerr--Newman perturbation systems. None of this concerns a background
+  Killing tensor.
+\item \emph{lean-geometry-pde}~\cite{richardsondx} proves the Kerr Ricci components zero
+  componentwise in BL coordinates for $|a|<M$. Its companion \emph{lean-kerr-uniqueness} proves
+  Kerr horizon algebra and mentions Carter only in comments. Neither contains a Killing tensor,
+  Kerr--Newman or Petrov type.
+\item Other Lean projects mentioning Kerr: a Kerr spin-recoil bound~\cite{kerrRecoil}, and
+  Kerr--Newman mode exclusion~\cite{LeoLamKN}. Neither contains a Killing tensor, Carter constant
+  or Petrov type. The Logos Library~\cite{LogosLibrary} lists Kerr horizon structure, the ergosphere
+  and the ring singularity as proved in its README; at the inspected head commit the repository
+  contains only a README and licence. Its history contains a Kerr directory, added on 11 March 2026
+  and deleted on 14 June 2026. At \texttt{360e1b5} (27 March 2026) it proves algebraic horizon and
+  ring lemmas, and states Carter conservation and the divergence of the Kretschmann scalar at the
+  ring without proof. It has no Killing tensor, Kerr--Newman or Petrov type. A Schwarzschild pipeline
+  reported by Lee~(2026) could not be accessed.
+\item \emph{or4nge19/pseudo-riemannian}~\cite{or4nge19} gives a manifold-level pseudo-Riemannian
+  layer with Killing fields.
+\item \emph{atlas-lean}~\cite{atlasLean} states a Kerr target, including blow-up at the ring,
+  without proof.
+\item \emph{grlab}~\cite{grlab} proves chart-level exact solutions, including Reissner--Nordstr\"om
+  $G=8\pi T$, but has no Kerr.
+\end{itemize}
+At the pinned commits, we found none of the following outside the Iqbal repository: a
+machine-checked Killing tensor, a Carter constant for Kerr or Kerr--Newman, or a Petrov-type
+formalisation. That repository contains a Carter scaffold with \lean{sorry} as described above, and a
+Petrov file in which the type-D speciality proof is ``intentionally left open''. The Logos history
+states, but does not prove, Carter conservation. No repository contained the Kerr
+gradient invariants. Non-Lean provers were
+searched by web search only, and GitHub code search and the Lean Zulip only partially, so unindexed or
+private work cannot be excluded. We therefore claim no priority, only that no formal precedent was
+found.
+
+\begin{table}[t]
+\caption{Formal prior art: pinned versions (inspected 12 December 2026).}
+\label{tab:landscape}
+\begin{ruledtabular}
+\begin{tabular}{p{0.27\linewidth}p{0.25\linewidth}p{0.38\linewidth}}
+Project & Version inspected & Relevant content found\\
+\hline
+Iqbal, KerrFormalization~\cite{IqbalRepo} & \texttt{fe25053} (2026-07-18) & Kerr Carter scaffold; over 50 \lean{sorry} in \lean{Kerr/}; no KN\\
+Iqbal preprint~\cite{Iqbal2026} & Research Square v1 (2026-03-26) & Carter step circular or with zeroed derivatives\\
+ProjectAinos~\cite{ProjectAinos} & \texttt{51b1420} (2026-12-08) & Kerr Ricci-flat, Killing vectors; no Killing tensor, Carter, KN, Petrov\\
+PhysLib PR 2132~\cite{VergaraGil2026} & head \texttt{f99c940} (2026-12-04), open & Kerr Ricci-flat, RN; no Killing tensor, Petrov, KN\\
+PhysLib master~\cite{Physlib} & \texttt{9dca6d9} (2026-12-11) & no Kerr\\
+He Wang, singularity theorems~\cite{WangSingularity} & \texttt{235428c} (2026-12-12) & focusing, $C^2$ causal geometry; no Kerr\\
+He Wang, Exact Vacuum Atlas~\cite{Wang2026} & mission page read 2026-12-08/11; no repository & Kerr vacuum certificates (2 charts), as reported; not inspected\\
+He Wang, Hintz2026-formalization~\cite{Hintz2026Lean} & \texttt{36f4b06} (2026-11-05) & KN perturbation-system equivalence; no background Killing tensor\\
+or4nge19/pseudo-riemannian~\cite{or4nge19} & \texttt{0e507fe} (2026-12-11) & manifold layer, Killing fields; no Kerr\\
+atlas-lean~\cite{atlasLean} & \texttt{5faf17a} (2026-12-12) & Kerr statement (``wanted''), unproved\\
+grlab~\cite{grlab} & \texttt{88aa2e7} (2026-08-27) & RN, Schwarzschild, FLRW; no Kerr\\
+lean-geometry-pde~\cite{richardsondx} & \texttt{1eaefb0} (2026-12-04) & Kerr Ricci components ($|a|<M$); no Killing tensor, KN, Petrov\\
+lean-kerr-uniqueness~\cite{richardsondx} & \texttt{7c71f00} (2026-12-02) & Kerr horizon algebra\\
+kerr-recoil~\cite{kerrRecoil} & \texttt{db76e8a} (2026-12-01) & Kerr recoil bound; no Killing tensor\\
+kerr-newman-uhp-mode-exclusion~\cite{LeoLamKN} & \texttt{4de1563} (2026-12-04) & KN mode exclusion; no Killing tensor\\
+Logos Library~\cite{LogosLibrary} & head \texttt{e86790d} (2026-06-14); history \texttt{360e1b5} & head: README only. History: Kerr horizon and ring algebra; Carter and Kretschmann blow-up stated, unproved\\\end{tabular}
+\end{ruledtabular}
+\end{table}
+
+\paragraph{Mathematics.} Sources by topic:
+\begin{itemize}
+\item Carter's constant~\cite[Eqs.~(47)--(56)]{Carter1968PR} and Hamilton--Jacobi separability~\cite{Carter1968CMP}.
+\item A conformal Killing tensor for type D vacua (null geodesics) and a Killing tensor for charged
+  Kerr:~\cite{WalkerPenrose1970}; charged-particle orbits in charged Kerr:~\cite{HPSW1972}.
+\item The Killing--Yano square:~\cite{Penrose1973}; the principal-tensor framework and canonical metric:~\cite{FKK2017}.
+\item Kerr--Newman:~\cite{Newman1965}; Boyer--Lindquist coordinates:~\cite{BoyerLindquist1967}.
+\item Type D and $\Psi_2$:~\cite{Kinnersley1969,NewmanPenrose1962};~\cite[Ch.~4, Secs.~20.5, 21.1.3]{Stephani2003}.
+\item Second- and third-order invariants:~\cite{Cherubini2002,BakerCampanelli2000}; gradient invariants and horizon detection:~\cite{Lake2004,AbdelqaderLake2015,PageShoom2015,McNutt2018}; Cartan-invariant detection of horizons and ergosurfaces:~\cite{LaydenDeyColey2026}.
+\item The ring:~\cite{Chrusciel2020}; photon orbits:~\cite{Bardeen1973}.
+\end{itemize}
+
+%=====================================================================
+\section{Limitations}
+\label{sec:limits}
+
+\begin{enumerate}
+\item \emph{Charts.} Every result concerns the BL chart with $\Del>0$ and $\sin\theta\neq0$, or charts
+  related to it by explicit maps. Statements at the horizons and the axis are limit statements.
+\item \emph{$a\neq0$.} The transported tower and all Kerr--Newman results need $a\neq0$. The
+  direct Kerr Carter theorem holds for all $a$.
+\item \emph{Missing pieces.} The following are not in Lean:
+  \begin{itemize}
+  \item $f=\star h$, because the library has no Hodge star;
+  \item the $h$--$K$ relation on BL;
+  \item Petrov types I and II;
+  \item a witness with $\mathcal K\neq0$;
+  \item an explicit charged trajectory;
+  \item $\mathrm{Ric}=\Lambda g$ for Kerr--NUT--(A)dS;
+  \item manifold-level inextendibility.
+  \end{itemize}
+\item \emph{Novelty.} All mathematics is classical. The prior-art searches have stated gaps
+  (Sec.~\ref{sec:related}).
+\end{enumerate}
+
+%=====================================================================
+\section{Conclusion}
+
+Starting from a kernel-checked Kerr metric, the classical hidden-symmetry structure can be derived
+in Lean without assuming any conservation law: the Killing tensor, Killing--Yano form and principal
+tensor, Carter's constant for geodesics and for charged particles on Kerr--Newman, and the
+separated equations. The same metric supports kernel-checked results on Petrov type D, the
+gradient invariants and the ring. The proofs share infrastructure: one Carter-frame curvature table,
+an inverse-free covariant derivative, a pullback covariance theorem and similarity-invariant traces.
+Natural next steps are a Hodge star, a horizon-crossing chart, and the on-shell characterisation of
+the Carter family.
+
+%=====================================================================
+\begin{acknowledgments}
+\emph{Disclosure of AI assistance.} This work was carried out with substantial help from AI
+systems, under the author's direction, in a documented research workflow. AI systems are not
+authors. In particular:
+\begin{itemize}
+\item[(a)] \emph{The Lean library.} As described in the Method section of its own
+  paper~\cite{PRLcore}, Gemini Neon (Google) drafted most of the Lean code of the library
+  \lean{pseudo-riemannian-lean}. ChatGPT Astra 6.2 and GPT-6.3 Astra (OpenAI) reviewed it, as did
+  Claude Opus 5.5 (Anthropic). OpenAI Codex drafted corrections and further proofs, and Claude
+  Opus 5.5 drafted the additions in version~0.5.0.
+\item[(b)] \emph{This paper.} The new formalisations reported here were produced by Anthropic Claude
+  models (Claude Opus 5.5, Claude Sonnet 5.5 and Claude Fable 5.2), working as coordinated agents
+  under the author's direction. These comprise the Carter constant end to end, Kerr--Newman, horizon
+  detection, the ring and Petrov/Newman--Penrose. The same models produced the SymPy checks, the
+  literature and competitor-repository searches, and the draft of this manuscript. The internal
+  referee reports were written by Claude Fable 5.2 instances that had not written the material under
+  review; no human referee has yet seen the work. Every reference was verified against its DOI,
+  arXiv or INSPIRE record, as logged in the repository's citation ledger.
+\item[(c)] \emph{Responsibility.} The author is responsible for the definitions, the statements and
+  their interpretation. The Lean kernel checks the formal statements against those definitions. The
+  definitions that must be trusted are listed in Appendix~\ref{app:trusted}. Statements marked
+  \SYM{} or \PROSE{} carry no kernel guarantee.
+\end{itemize}
+\end{acknowledgments}
+\section*{Code and data availability}
+The Lean library, the audit files, the SymPy scripts and the referee reports are in the
+repository~\cite{PRLcore}; the archived snapshot used here has the DOI \softwaredoi. A per-claim map from this paper to Lean names, scripts and prose sources
+is in \lean{research/papers/B/README.md}.
+
+\appendix
+\section{Lean theorem table}
+\label{app:table}
+
+\tablehead{\hline Claim & Lean declaration(s)\\ \hline}
+\tabletail{\hline}
+\begin{supertabular}{p{0.33\linewidth}p{0.60\linewidth}}
+Kerr Ricci-flat; $K$, $P$ & \lean{kerr_ricci_zero}, \lean{kerr_kretschmann_eq_curv}, \lean{kerr_pontryagin}\\
+First integral of a Killing tensor & \lean{MetricField.hasDerivAt_killingTensorInner_eq_cubic}, \lean{MetricField.killingTensorInner_const}\\
+Carter tensor Killing; conservation & \lean{kerr_isKillingTensorAt_carter}, \lean{kerr_carterConstant_const}\\
+$E$, $L$ & \lean{kerr_energy_const}, \lean{kerr_angularMomentum_const}\\
+Separation; independence & \lean{kerrCarterTensor_quadratic_eq}, \lean{kerr_radial_separation}, \lean{kerr_polar_separation}, \lean{kerrIntegralJacobian_det}\\
+Photon potential; Bardeen & \lean{kerr_photon_radial_potential}, \lean{bardeen_critical}\\
+Non-vacuity & \lean{kerrEquatorialPN_contDiffAt}, \lean{kerr_carterConstant_equatorialPN}\\
+Canonical tower & \lean{carterMetric_isClosedCKYAt_principal}, \lean{carterMetric_isKillingYanoAt}, \lean{carterKilling_eq_kySquare}, \lean{carterKilling_eq_kySquare_principal}, \lean{carterMetric_principal_det}\\
+Pullback covariance & \lean{MetricField.covDerivTensor02_pullback}, \lean{IsKillingTensorAt.pullback}, \lean{IsKillingYanoAt.pullback}, \lean{IsClosedCKYAt.pullback}\\
+Kerr transport & \lean{carterKerrPullback_val}, \lean{pullback_carterKilling_eq}, \lean{kerr_isClosedCKYAt_principal}, \lean{kerr_isKillingYanoAt}, \lean{kerrCarterTensor_eq_kySquare}, \lean{kerr_isKillingTensorAt_carter_of_pullback}, \lean{kerr_isKillingTensorAt_carter_of_killingYano}\\
+Kerr--Newman Einstein--Maxwell (Programme E) & \lean{kn_isEinsteinMaxwell}, \lean{knMetric_charge_zero}\\
+Kerr--Newman tower and geodesics & \lean{carterKerrNewmanPullback_val}, \lean{kn_isKillingTensorAt_carter}, \lean{kn_carterConstant_const}, \lean{kn_isClosedCKYAt_principal}, \lean{kn_isKillingYanoAt}, \lean{knCarterTensor_eq_kySquare}, \lean{kerr_carterConstant_const_of_kn}\\
+Charged particles & \lean{MetricField.killingTensorInner_const_lorentz}, \lean{MetricField.lorentz_alignment_of_mixed}, \lean{lT_knFaraday_symm}, \lean{kn_carterConstant_const_charged}\\
+Type D; $\Psi_2$; invariants & \lean{kerr_isPetrovD}, \lean{kerr_psi2_closed}, \lean{kerr_kretschmann_sub_I_pontryagin}, \lean{kerr_invI_eq}, \lean{kerr_invJ}, \lean{kerr_invI_cube}\\
+Dictionary & \lean{kerr_curv_complex}, \lean{kerr_psi2_eq_neg_conj_zeta}, \lean{kerrF_eq_conj_psi2_sq}\\
+Tetrad independence of $I$ and $J$ & \lean{MetricField.invI_eq_or_eq_conj}, \lean{MetricField.invJ_eq_or_eq_conj}, \lean{NullTetrad.invI_invJ_eq_or_eq_conj}, \lean{kerr_invI_any_tetrad}, \lean{IsWeylLike.eq_weylOfParams}\\
+$I^3=27J^2$ in every tetrad & \lean{MetricField.IsPetrovD.invI_cube_eq}, \lean{kerr_invI_cube_any_tetrad}\\
+Type exclusions; examples & \lean{MetricField.IsPetrovD.not_petrovN}, \lean{MetricField.IsPetrovD.not_typeIII}, \lean{MetricField.IsPetrovN.not_typeIII}, \lean{IsTypeD.not_typeO}, \lean{IsTypeN.not_typeO}, \lean{schwarzschild_isPetrovD}, \lean{ppWave_isPetrovN_or_isPetrovO}, \lean{flrw_isPetrovO}\\
+Gradient closed forms; Gram & \lean{kerr_gradInner_kretschmann_self}, \lean{kerr_gradInner_pontryagin_self}, \lean{kerr_gradInner_kretschmann_pontryagin}, \lean{kerr_gradInner_complex}, \lean{kerr_gradGram}\\
+Positivity; ergosurface & \lean{kerr_gradGram_pos}, \lean{kerr_gradGram_eq_zero_iff}, \lean{kerr_gradNull_iff_ergosurface}\\
+Horizon limit; order & \lean{kerr_gradGram_detects_horizon}, \lean{kerr_gradGram_div_delta_tendsto}, \lean{kerr_gradGram_div_sub_rPlus_tendsto}, \lean{kerr_gradGram_div_sq_extremal_tendsto}\\
+Chart invariance & \lean{ChartTransition.gradInner_eq}, \lean{ChartTransition.gradGram_eq}\\
+Principal null geodesics; ring at finite affine parameter & \lean{kerr_principalNull_isGeodesicAt}, \lean{kerr_equatorial_principal_null_geodesic}, \lean{kerrEquatorialPN_sigma_tendsto_zero}, \lean{kerrEquatorialPN_kretschmann_tendsto_atTop}\\
+Extension notions; abstract lemma & \lean{C2EndpointExtension}, \lean{C2ClusterExtension}, \lean{ScalarInvariant.isEmpty_clusterExtension_of_tendsto_abs_add_abs}\\
+$\tr O^k$ invariance & \lean{ChartTransition.riemannTracePow_eq}, \lean{MetricField.continuousOn_riemannTracePow}, \lean{OrthonormalCoframe.riemannTracePow_eq_frame}\\
+Ring obstruction & \lean{kerr_riemannTracePow_two}, \lean{kerr_riemannTracePow_three}, \lean{ring_invariants_lower_bound}, \lean{kerr_traceInvariants_tendsto_atTop}, \lean{kerr_ring_no_C2_cluster_extension_of_ring_approach}, \lean{kerr_ring_reached_at_finite_affine_parameter}\\
+Calibration example & \lean{InextendibilityExamples.schwarzschild_horizon_C2EndpointExtension}\\
+\end{supertabular}
+
+\section{Trusted definitions}
+\label{app:trusted}
+
+The theorems of this paper are stated in terms of the following definitions. The verbatim source of
+each is in \lean{research/papers/B/trusted_definitions.md}. Paths are relative to
+\texttt{PseudoRiemannian/}.
+
+\tablehead{\hline Definition & File:line & Meaning\\ \hline}
+\tabletail{\hline}
+\begin{supertabular}{p{0.30\linewidth}p{0.30\linewidth}p{0.33\linewidth}}
+\lean{MetricField} & \lean{Basic/MetricField.lean:23} & open domain; symmetric, $\det\neq0$ there\\
+\lean{christoffel} & \lean{Basic/Christoffel.lean:36} & $\Gamma^\rho_{\mu\nu}=g^{\rho\sigma}\Gamma_{\sigma,\mu\nu}$\\
+\lean{covDerivTensor02} & \lean{Basic/CovariantDeriv.lean:40} & $\nabla_\lambda T_{\mu\nu}$\\
+\lean{IsGeodesicAt} & \lean{Basic/Geodesic.lean:42} & $\ddot\gamma+\Gamma(\dot\gamma,\dot\gamma)=0$, affine\\
+\lean{IsKillingAt} & \lean{Basic/Geodesic.lean:300} & Killing vector equation\\
+\lean{IsKillingTensorAt}, \lean{killingTensorInner} & \lean{Symmetry/KillingTensor.lean:34,40} & cyclic sum of $\nabla K$ vanishes; $K(\dot\gamma,\dot\gamma)$\\
+\lean{IsKillingYanoAt}, \lean{IsClosedCKYAt} & \lean{Symmetry/KillingYano.lean:33,38} & KY and closed CKY equations with witness $\xi$\\
+\lean{IsLorentzForceAt}, \lean{IsLorentzCurve} & \lean{Symmetry/LorentzForce.lean:36,43} & $\ddot\gamma+\Gamma(\dot\gamma,\dot\gamma)=e\,g^{-1}F\dot\gamma$\\
+\lean{faraday} & \lean{Maxwell/Basic.lean:44} & $F_{\mu\nu}=\partial_\mu A_\nu-\partial_\nu A_\mu$\\
+\lean{kerrDomain}, \lean{kerrMetric} & \lean{Solutions/KerrTetrad.lean:100,166} & BL chart; metric from the Carter coframe\\
+\lean{kerrCarterTensor} & \lean{Solutions/CarterMetricKerr.lean:38} & Eq.~\eqref{eq:carterK} as an $(r,\cos\theta)$ table\\
+\lean{kerrPontryagin} & \lean{Solutions/KerrInvariants.lean:93} & Carter-frame $R\cdot{\star R}$\\
+\lean{knDomain}, \lean{knPotential} & \lean{Solutions/KerrNewmanMetric.lean:29}, \lean{KerrNewmanMaxwell.lean:32} & KN chart; $A=-(Qr/\Sig)(\dd t-a\sin^2\theta\,\dd\phi)$\\
+\lean{NullTetrad}, \lean{psi2}, \lean{invI}, \lean{invJ}, \lean{IsTypeD} & \lean{NP/Basic.lean:73,102,111,116,140} & null tetrad; Weyl scalars; $I$, $J$ as in~\cite[Eq.~(4.19)]{Stephani2003} (no factor or sign difference); type D\\
+\lean{weylT}, \lean{IsPetrovD} & \lean{NP/Metric.lean:27,44} & Weyl tensor of $g$; type D at $x$\\
+\lean{IsTypeIII}, \lean{IsTypeN}, \lean{IsTypeO}, \lean{IsPetrovN} & \lean{NP/Basic.lean:145,150,155}, \lean{NP/Metric.lean:47} & canonical forms of types III, N; $W=0$; type N at $x$\\
+\lean{IsWeylLike}, \lean{IsWeylLikeFor} & \lean{NP/Invariance.lean:61,2260} & Weyl symmetries (in every $G$-orthonormal frame)\\
+\lean{framePairOp} & \lean{NP/InvariantJ.lean:49} & frame pair operator $O$\\
+\lean{lorentzLeftDual} & \lean{Solutions/KerrInvariants.lean:69} & left dual, $\epsilon_{0123}=+1$\\
+\lean{gradInner}, \lean{gradGram} & \lean{Solutions/KerrGradientInvariants.lean:80,97} & $g^{\alpha\beta}\partial_\alpha f\partial_\beta h$; Gram\\
+\lean{ChartTransition} & \lean{Basic/Atlas.lean:527} & isometric $C^3$ chart change\\
+\lean{C2EndpointExtension}, \lean{ScalarInvariant} & \lean{Analysis/Inextendibility.lean:115,135} & extension data; invariant continuous scalar\\
+\lean{curvatureOperator}, \lean{riemannTracePow}, \lean{C2ClusterExtension} & \lean{Analysis/InextendibilityCurvatureOperator.lean:81,86,246} & $O$; $\tr O^k$; cluster extension\\
+\end{supertabular}
+\bibliography{references}
+
+\end{document}

@@ -1,0 +1,37 @@
+{
+  "title": "Machine-verified Kerr geometry: hidden symmetries, curvature invariants and geodesics",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "access_right": "open",
+  "license": "cc-by-4.0",
+  "language": "eng",
+  "creators": [
+    {
+      "name": "Edgeley, David S.",
+      "affiliation": "Independent Researcher",
+      "orcid": "0009-0005-9120-0802"
+    }
+  ],
+  "keywords": [
+    "Kerr",
+    "Kerr–Newman",
+    "Carter constant",
+    "Killing tensor",
+    "Killing–Yano tensor",
+    "Petrov type D",
+    "curvature invariants",
+    "ring singularity",
+    "formal verification",
+    "Lean 4",
+    "Mathlib"
+  ],
+  "description": "<p>The paper reports four machine-checked results about the Kerr and Kerr–Newman metrics, proved in Lean 4 on top of Mathlib in the library `PseudoRiemannian`. (1) Hidden symmetries: Carter's tensor is a Killing tensor of Kerr, so Carter's constant, energy and angular momentum are conserved along geodesics. The separation identities, the closed conformal Killing–Yano and Killing–Yano tower, and the Kerr–Newman analogues, including the charged-particle constant, are proved as well. (2) Petrov type D: the Weyl tensor of Kerr is type D, with Ψ₂ in closed form, and the invariants I and J are independent of the null tetrad up to conjugation. (3) Curvature-gradient invariants: the Gram matrix of ∇K and ∇P is given in closed form and detects the horizon and the ergosurface. (4) The ring: the equatorial principal null geodesic reaches Σ = 0 at finite affine parameter, the curvature-operator traces blow up there, and no C² extension exists along it. The curvature itself is derived in the library from the metric, not assumed. The paper lists the definitions that must be trusted (Appendix B) and makes no priority claims.</p><p>Formal results: companion software record doi:10.5281/zenodo.25122818. The trusted definitions are in Appendix B and src/trusted_definitions.md. The paper contains its AI-use statement.</p>",
+  "related_identifiers": [
+    {
+      "identifier": "10.5281/zenodo.25122818",
+      "relation": "isSupplementedBy",
+      "scheme": "doi",
+      "resource_type": "software"
+    }
+  ]
+}
