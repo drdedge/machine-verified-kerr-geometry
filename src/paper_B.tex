@@ -36,7 +36,7 @@
 \newcommand{\LV}{\textsc{[lean]}}
 \newcommand{\SYM}{\textsc{[sympy]}}
 \newcommand{\PROSE}{\textsc{[prose]}}
-% Software DOI of the archived library: placeholder, to be replaced when the Zenodo deposit exists.
+% Software DOI of the archived library (release v0.5.0-research.8c1eb6b, the snapshot this paper was checked against).
 \newcommand{\softwaredoi}{\href{https://doi.org/10.5281/zenodo.25122818}{10.5281/zenodo.25122818}}
 
 \begin{document}
@@ -70,8 +70,10 @@ $288^4M^8a^2\Del\sin^2\theta/\Sig^{16}$, and its limit along the chart vanishes 
 horizons and the axis. Explicit null geodesics reach the ring singularity at finite affine parameter,
 and no $C^2$ chart extension exists along any curve approaching the ring.
 The mathematics is classical. Our contribution is the machine-checked derivation, with an audited
-trust base. For the hidden-symmetry, Petrov-type and gradient-invariant results, documented searches
-found no prior machine-checked derivation. For the ring results the prior-art search is incomplete.
+trust base. For the hidden-symmetry, tetrad-independence and gradient-invariant results, documented
+searches found no prior machine-checked derivation. A November 2026 preprint reports Lean proofs of the
+Kerr and Kerr--Newman Weyl scalars in one null tetrad and of a principal null ray reaching the ring;
+its Lean sources are not public, and we have not inspected them.
 \end{abstract}
 
 \maketitle
@@ -90,8 +92,10 @@ Killing tensor, which gives an integral of null geodesics~\cite[Thm.~1]{WalkerPe
 Killing tensor is the square of a Killing--Yano form~\cite{Penrose1973}
 and descends from a closed conformal Killing--Yano 2-form, the principal tensor~\cite{FKK2017}. The
 curvature of Kerr is of Petrov type D~\cite[Sec.~20.5]{Stephani2003}; all type D vacuum solutions were
-found by Kinnersley~\cite{Kinnersley1969}. Its scalar invariants diverge at the
-ring singularity~\cite{Chrusciel2020}. None of this is new mathematics.
+found by Kinnersley~\cite{Kinnersley1969}. Lake showed that both independent quadratic invariants
+must be examined at the ring, which is otherwise mistaken for a directional
+singularity~\cite{Lake2003}; their divergence there is treated in Ref.~\cite{Chrusciel2020}. None of
+this is new mathematics.
 
 What is new is that the derivations below are checked by the Lean~4 kernel~\cite{MouraUllrich2021}
 on top of Mathlib~\cite{Mathlib2020}. They start from a metric whose Ricci-flatness is itself a kernel-checked
@@ -134,8 +138,12 @@ Boyer--Lindquist chart, or charts related to it by explicit transitions. The cha
 axis and the region between the horizons (Sec.~\ref{sec:setting}). We claim no new mathematics.
 In particular, the ring obstruction is mathematically due to Chru\'sciel, Maliborski and
 Yunes~\cite{Chrusciel2020}. We make no priority claims. For Secs.~\ref{sec:carter}--\ref{sec:gradients}
-we report only that documented searches found no formal precedent. For Sec.~\ref{sec:ring} an
-adversarial search has not yet been done, so we make no claim about its formal novelty.
+we report only that documented searches found no formal precedent, except that a recent
+preprint~\cite{Washburn2026} reports Lean proofs of the Kerr and Kerr--Newman Weyl scalars and type D
+in one null tetrad, without public sources. For Sec.~\ref{sec:ring} there are formal precedents for the
+pattern: Kruskal inextendibility in LightLike~\cite{LightLike}, a Kasner argument in
+ProjectAinos~\cite{ProjectAinos}, and Washburn's reported, uninspectable Kerr principal null
+ray~\cite{Washburn2026} (Sec.~\ref{sec:related}).
 
 %=====================================================================
 \section{Setting and conventions}
@@ -608,7 +616,11 @@ $M\neq0$.
 
 For $M>0$ the hypothesis on $\Del$ is met for $r_0<a^2/(2M)$ (\lean{kerrDelta_pos_of_lt}).
 
-We formalise only the existence of this null geodesic. Which geodesics reach the ring is due to
+We formalise only the existence of this null geodesic. The principal equatorial null geodesics of
+Kerr are given explicitly in Ref.~\cite[Sec.~2]{MateosTrujilloSocolovsky2024}, and a Lean proof that
+the equatorial ingoing ray of Kerr reaches the ring with $K\to\infty$ is reported in
+Ref.~\cite[Thm.~6.7, Eqs.~(118)--(120)]{Washburn2026}, whose sources we could not inspect. Which
+geodesics reach the ring is due to
 Carter~\cite[Sec.~3D, p.~1570]{Carter1968PR}. He treats timelike and null geodesics only, and shows
 that his separation constant $Q$~\cite[Eq.~(56)]{Carter1968PR} must vanish and that the approach must be equatorial
 (Carter's $\Phi$ is the axial angular momentum, not the coordinate function above). In the charged
@@ -649,12 +661,14 @@ coordinates only: $r\to0$, $\cos\theta\to0$ and $\Sig>0$.
 
 Write $I_K+iJ_K=\rho e^{i\varphi}$. Then $\tr O^2\propto\rho^2\cos2\varphi$ and
 $\tr O^3\propto\rho^3\cos3\varphi$. Each vanishes on some directions of approach, for example
-$K=0$ on $r=a\cos\theta$, but the two never vanish together. With $t=I_K^2$ and $u=J_K^2$, the
+$K=0$ on $r=a\cos\theta$~\cite[Eq.~(1)]{Lake2003}~\cite[Sec.~III.C]{Chrusciel2020}, but the two never
+vanish together. With $t=I_K^2$ and $u=J_K^2$, the
 proof is the identity
 $8(t-u)^2(t+u)+8t(t-3u)^2-(t+u)^3=t\big(15(t-\tfrac{59}{30}u)^2+\tfrac{179}{60}u^2\big)+7u^3\ge0$.
 
-\paragraph{Credit.} Mathematically, this result is due to Chru\'sciel, Maliborski and
-Yunes~\cite{Chrusciel2020}. They observe that $K$ vanishes on a hypersurface through the ring, show
+\paragraph{Credit.} That the ring is not a directional singularity, because the two quadratic
+invariants cannot both stay bounded, was first pointed out by Lake~\cite{Lake2003}. Mathematically,
+the result is due to Chru\'sciel, Maliborski and Yunes~\cite{Chrusciel2020}. They observe that $K$ vanishes on a hypersurface through the ring, show
 that $K^2+P^2$ diverges uniformly on approach, and prove non-extendibility across the ring by a
 Killing-field argument. (Their $P$ is twice ours.) The recent preprint~\cite{Gunara2026} also proves that
 the sum of squares of the two quadratic curvature invariants diverges on every approach to the ring (its Prop.~10.9) and deduces
@@ -820,11 +834,28 @@ refer to those commits.
   without proof.
 \item \emph{grlab}~\cite{grlab} proves chart-level exact solutions, including Reissner--Nordstr\"om
   $G=8\pi T$, but has no Kerr.
+\item \emph{LightLike}~\cite{LightLike} proves, at the manifold level, that no geodesic of a
+  Lorentzian extension of the Kruskal manifold leaves it, using the divergence of the Kretschmann
+  scalar at $r=0$ (\lean{IsLorentzianExtension.false_of_geodesic_kruskal}). It also has the Kerr
+  metric, its Ricci-flatness, horizons and horizon Killing fields. At the pinned commit we found no
+  Kerr ring, Killing tensor, Carter constant or Petrov type.
+\item \emph{Washburn}~\cite{Washburn2026} reports 1{,}012 Lean modules with no \lean{sorry}. Among
+  them are the Weyl scalars and type D of Kerr and Kerr--Newman in one horizon-regular null tetrad,
+  $K=48\,\mathrm{Re}\,\Psi_2^2$ for Kerr (its Thm.~3.8), and an ingoing equatorial principal null
+  geodesic of Kerr along which $K=48M^2/(r_0-\lambda)^6$ diverges (its Thm.~6.7, stated as the contrast
+  case of a regular-core theorem). The deposited verification bundles (Zenodo versions 1.0 and 1.1)
+  contain the manuscript, a theorem-to-module ledger and Python checks, but no Lean sources; the
+  ledger places the modules in a repository that is not public. We could not inspect the proofs. The
+  paper contains no tetrad independence of $I$ and $J$, no Killing tensor or Carter constant, and no
+  gradient invariants; its ledger lists modules on the Kerr--Newman Carter constant as excluded while
+  under audit.
 \end{itemize}
 At the pinned commits, we found none of the following outside the Iqbal repository: a
-machine-checked Killing tensor, a Carter constant for Kerr or Kerr--Newman, or a Petrov-type
-formalisation. That repository contains a Carter scaffold with \lean{sorry} as described above, and a
-Petrov file in which the type-D speciality proof is ``intentionally left open''. The Logos history
+machine-checked Killing tensor, a Carter constant for Kerr or Kerr--Newman, or a tetrad-independent
+treatment of the Weyl invariants. That repository contains a Carter scaffold with \lean{sorry} as
+described above, and a Petrov file in which the type-D speciality proof is ``intentionally left
+open''. Washburn~\cite{Washburn2026} reports Kerr--Newman Weyl scalars and type D in one tetrad,
+without public sources. The Logos history
 states, but does not prove, Carter conservation. No repository contained the Kerr
 gradient invariants. Non-Lean provers were
 searched by web search only, and GitHub code search and the Lean Zulip only partially, so unindexed or
@@ -853,7 +884,9 @@ lean-geometry-pde~\cite{richardsondx} & \texttt{1eaefb0} (2026-12-04) & Kerr Ric
 lean-kerr-uniqueness~\cite{richardsondx} & \texttt{7c71f00} (2026-12-02) & Kerr horizon algebra\\
 kerr-recoil~\cite{kerrRecoil} & \texttt{db76e8a} (2026-12-01) & Kerr recoil bound; no Killing tensor\\
 kerr-newman-uhp-mode-exclusion~\cite{LeoLamKN} & \texttt{4de1563} (2026-12-04) & KN mode exclusion; no Killing tensor\\
-Logos Library~\cite{LogosLibrary} & head \texttt{e86790d} (2026-06-14); history \texttt{360e1b5} & head: README only. History: Kerr horizon and ring algebra; Carter and Kretschmann blow-up stated, unproved\\\end{tabular}
+Logos Library~\cite{LogosLibrary} & head \texttt{e86790d} (2026-06-14); history \texttt{360e1b5} & head: README only. History: Kerr horizon and ring algebra; Carter and Kretschmann blow-up stated, unproved\\
+LightLike~\cite{LightLike} & \texttt{d1b2224} (2026-12-10) & Kruskal inextendibility (manifold level); Kerr Ricci-flat, horizons, Killing fields; no ring, Killing tensor, Carter, Petrov\\
+Washburn~\cite{Washburn2026} & Zenodo v1.0 and v1.1 (2026-11-24); no public Lean sources & KN Weyl scalars and type D in one tetrad; Kerr equatorial principal null ray, as reported; not inspected\\\end{tabular}
 \end{ruledtabular}
 \end{table}
 

@@ -16,6 +16,20 @@ at finite affine parameter, the curvature-operator traces blow up there, and no 
 The curvature itself is derived in the library from the metric, not assumed. The paper lists the
 definitions that must be trusted (Appendix B) and makes no priority claims.
 
+## Version 2 (2026-12-12)
+
+Prior-art wording only; no theorem, proof or Lean statement changed. Version 1 is
+[doi:10.5281/zenodo.25122912](https://doi.org/10.5281/zenodo.25122912). Changes:
+
+- The abstract no longer says that no Petrov-type formalisation was found. A November 2026 preprint
+  (Washburn, doi:10.5281/zenodo.24509808) reports Lean proofs of the Kerr and Kerr–Newman Weyl scalars
+  in one null tetrad and of a principal null ray reaching the ring. Its Lean sources are not public,
+  and the paper cites it as reported and not inspected.
+- Lake (2003) is credited first for the point that the ring is not a directional singularity.
+- Mateos Trujillo–Socolovsky (2024) is cited for the principal equatorial null geodesics.
+- LightLike's Kruskal inextendibility is added to the related work and Table 1.
+- The Introduction now names these formal precedents in place of the note that a search had not been done.
+
 ## Files in this record
 
 | File | Content |
